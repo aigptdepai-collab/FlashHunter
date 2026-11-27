@@ -204,6 +204,7 @@ class PurchaseAssistService : AccessibilityService() {
                         .apply()
                     removePicker()
                     Toast.makeText(this@PurchaseAssistService, "تایمر ثبت شد؛ حالا نشانگر را روی دکمه خرید همان محصول بگذار و ثبت دکمه را بزن.", Toast.LENGTH_LONG).show()
+                    handler.postDelayed({ showPicker() }, 500)
                 } else {
                     edit.putFloat("tap_x_ratio", centerX.toFloat() / m.widthPixels)
                         .putFloat("tap_y_ratio", centerY.toFloat() / m.heightPixels)
