@@ -57,7 +57,7 @@ class PurchaseAssistService : AccessibilityService() {
                                 val hardware = result.hardwareBuffer
                                 val wrapped = Bitmap.wrapHardwareBuffer(hardware, result.colorSpace)
                                 bitmap = wrapped?.copy(Bitmap.Config.ARGB_8888, false)
-                                hardware.close()
+                                try { hardware.close() } catch (_: Exception) {}
                                 if (bitmap == null) {
                                     screenshotBusy.set(false)
                                     handler.postDelayed(scanRunnable, 220)
