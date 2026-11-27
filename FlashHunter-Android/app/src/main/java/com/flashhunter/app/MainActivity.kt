@@ -101,10 +101,14 @@ class MainActivity : Activity() {
             else Toast.makeText(this, "اپلیکیشن دیجی‌کالا پیدا نشد؛ آن را نصب یا به‌روزرسانی کن.", Toast.LENGTH_LONG).show()
         }
         panel.addView(text("راهنما: سرویس Accessibility را روشن کن. «انتخاب محل لمس» را بزن، نشانگر را روی مرکز دکمه خرید قرار بده و «ثبت نقطه» را انتخاب کن. سپس در FlashHunter زمان را تنظیم و آماده‌باش را شروع کن.", 13f, Color.LTGRAY))
-        panel.addView(text("محدودیت: اگر اپلیکیشن متن/دکمه را در دسترس‌پذیری منتشر نکند، این روش نمی‌تواند آن را تشخیص دهد. تأخیر شبکه و صف سرور نیز قابل حذف نیست.", 12f, Color.rgb(255, 190, 120)))
+        panel.addView(text("نکته: اگر جای دکمه با اسکرول، تغییر صفحه یا چرخش گوشی عوض شد، نقطه را دوباره انتخاب کن. تأخیر شبکه و صف سرور نیز قابل حذف نیست.", 12f, Color.rgb(255, 190, 120)))
     }
 
     private fun arm() {
+        if (!prefs.getBoolean("manual_point_set", false)) {
+            Toast.makeText(this, "ابتدا محل لمس را روی صفحه دیجی‌کالا انتخاب و ثبت کن.", Toast.LENGTH_LONG).show()
+            return
+        }
         val seconds = secondsInput.text.toString().toLongOrNull()
         if (seconds == null || seconds < 0 || seconds > 86400) {
             Toast.makeText(this, "زمان باید بین 0 تا 86400 ثانیه باشد.", Toast.LENGTH_LONG).show()
