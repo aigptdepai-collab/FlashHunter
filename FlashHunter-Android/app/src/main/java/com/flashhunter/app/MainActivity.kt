@@ -93,16 +93,28 @@ class MainActivity : Activity() {
             return
         }
         prefs.edit().putBoolean("armed", true).putBoolean("clicked", false).apply()
-        status.text = "وضعیت: پایش تصویری تایمر فعال است"
+        prefs.edit().putInt("scan_count", 0).putString("scan_state", "starting").putString("scan_message", "در انتظار شروع اسکن").apply()
+        status.text = "وضعیت: در انتظار شروع اسکن…"
         val launch = packageManager.getLaunchIntentForPackage("com.digikala")
         if (launch != null) startActivity(launch)
         else Toast.makeText(this, "دیجی‌کالا پیدا نشد؛ آن را باز کن.", Toast.LENGTH_LONG).show()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::status.isInitialized) refreshStatus()
+    }
+
     private fun refreshStatus() {
-        if (prefs.getBoolean("armed", false)) status.text = "وضعیت: پایش قبلی فعال است"
-        if (prefs.getBoolean("timer_point_set", false) && prefs.getBoolean("manual_point_set", false)) {
-            status.text = "وضعیت: تایمر و دکمه انتخاب شده‌اند"
+        val armed = prefs.getBoolean("armed", false)
+        val scans = prefs.getInt("scan_count", 0)
+        val state = prefs.getString("scan_state", "idle") ?: "idle"
+        status.text = when {
+            prefs.getBoolean("clicked", false) -> "وضعیت: لمس ارسال شده؛ ادامه خرید دستی است"
+            armed && scans > 0 -> "وضعیت: پایش فعال | تعداد اسکن: $scans | $state"
+            armed -> "وضعیت: در انتظار اتصال سرویس دسترس‌پذیری…"
+            prefs.getBoolean("timer_point_set", false) && prefs.getBoolean("manual_point_set", false) -> "وضعیت: تایمر و دکمه انتخاب شده‌اند"
+            else -> "وضعیت: آماده‌سازی"
         }
     }
 }
