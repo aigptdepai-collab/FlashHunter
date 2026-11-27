@@ -60,14 +60,15 @@ class PurchaseAssistService : AccessibilityService() {
                                 hardware.close()
                                 if (bitmap == null) {
                                     screenshotBusy.set(false)
-                                    handler.postDelayed(this@objectScan, 220)
+                                    handler.postDelayed(scanRunnable, 220)
                                     return
                                 }
-                                val image = InputImage.fromBitmap(bitmap, 0)
+                                val capturedBitmap = bitmap
+                                val image = InputImage.fromBitmap(capturedBitmap, 0)
                                 recognizer.process(image)
                                     .addOnSuccessListener { visionText ->
-                                        val timerPointX = prefs.getFloat("timer_x_ratio", 0.5f) * bitmap.width
-                                        val timerPointY = prefs.getFloat("timer_y_ratio", 0.5f) * bitmap.height
+                                        val timerPointX = prefs.getFloat("timer_x_ratio", 0.5f) * capturedBitmap.width
+                                        val timerPointY = prefs.getFloat("timer_y_ratio", 0.5f) * capturedBitmap.height
                                         val candidates = visionText.textBlocks.flatMap { block ->
                                             block.lines.mapNotNull { line ->
                                                 val box = line.boundingBox ?: return@mapNotNull null
@@ -84,7 +85,7 @@ class PurchaseAssistService : AccessibilityService() {
                                             }
                                         }
                                         val chosen = candidates.minByOrNull { it.first }
-                                        if (chosen != null && chosen.first < bitmap.width * 0.75f && chosen.second <= 0) {
+                                        if (chosen != null && chosen.first < capturedBitmap.width * 0.75f && chosen.second <= 0) {
                                             performConfiguredTap(prefs)
                                         }
                                     }
@@ -115,9 +116,6 @@ class PurchaseAssistService : AccessibilityService() {
             }
         }
     }
-
-    // Runnable reference used by the asynchronous screenshot callback.
-    private val this@objectScan: Runnable get() = scanRunnable
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
