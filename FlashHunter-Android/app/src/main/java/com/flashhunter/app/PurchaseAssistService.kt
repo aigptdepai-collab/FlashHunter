@@ -37,9 +37,18 @@ class PurchaseAssistService : AccessibilityService() {
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val screenshotBusy = AtomicBoolean(false)
     private var lastScanAt = 0L
+    private var scanScheduled = false
+    private val MIN_SCREENSHOT_INTERVAL_MS = 600L
+
+    private fun scheduleScan(delayMs: Long) {
+        if (scanScheduled) return
+        scanScheduled = true
+        handler.postDelayed(scanRunnable, delayMs.coerceAtLeast(0L))
+    }
 
     private val scanRunnable: Runnable = object : Runnable {
         override fun run() {
+            scanScheduled = false
             val prefs = getSharedPreferences("flashhunter", MODE_PRIVATE)
             if (!prefs.getBoolean("armed", false) || prefs.getBoolean("clicked", false)) return
             val scans = prefs.getInt("scan_count", 0) + 1
@@ -51,7 +60,12 @@ class PurchaseAssistService : AccessibilityService() {
                 return
             }
             val now = System.currentTimeMillis()
-            if (now - lastScanAt >= 220 && screenshotBusy.compareAndSet(false, true)) {
+            val remaining = MIN_SCREENSHOT_INTERVAL_MS - (now - lastScanAt)
+            if (remaining > 0L) {
+                scheduleScan(remaining)
+                return
+            }
+            if (screenshotBusy.compareAndSet(false, true)) {
                 lastScanAt = now
                 try {
                     takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
@@ -66,7 +80,7 @@ class PurchaseAssistService : AccessibilityService() {
                                     prefs.edit().putString("scan_state", "screenshot_error").putString("scan_message", "ساخت تصویر ناموفق بود").apply()
                                     updateStatusOverlay("خطا در آماده‌سازی تصویر")
                                     screenshotBusy.set(false)
-                                    handler.postDelayed(scanRunnable, 220)
+                                    scheduleScan(MIN_SCREENSHOT_INTERVAL_MS)
                                     return
                                 }
                                 val capturedBitmap = bitmap
@@ -102,28 +116,28 @@ class PurchaseAssistService : AccessibilityService() {
                                         bitmap.recycle()
                                         screenshotBusy.set(false)
                                         if (prefs.getBoolean("armed", false) && !prefs.getBoolean("clicked", false)) {
-                                            handler.postDelayed(scanRunnable, 220)
+                                            scheduleScan(MIN_SCREENSHOT_INTERVAL_MS)
                                         }
                                     }
                             } catch (_: Exception) {
                                 bitmap?.recycle()
                                 screenshotBusy.set(false)
-                                handler.postDelayed(scanRunnable, 350)
+                                scheduleScan(MIN_SCREENSHOT_INTERVAL_MS)
                             }
                         }
                         override fun onFailure(errorCode: Int) {
                             prefs.edit().putString("scan_state", "screenshot_error").putString("scan_message", "خطای اسکرین‌شات: " + errorCode).apply()
                             updateStatusOverlay("خطای اسکرین‌شات: " + errorCode)
                             screenshotBusy.set(false)
-                            if (prefs.getBoolean("armed", false)) handler.postDelayed(scanRunnable, 350)
+                            if (prefs.getBoolean("armed", false)) scheduleScan(MIN_SCREENSHOT_INTERVAL_MS)
                         }
                     })
                 } catch (_: Exception) {
                     screenshotBusy.set(false)
-                    handler.postDelayed(this, 350)
+                    scheduleScan(MIN_SCREENSHOT_INTERVAL_MS)
                 }
             } else {
-                handler.postDelayed(this, 100)
+                scheduleScan(MIN_SCREENSHOT_INTERVAL_MS)
             }
         }
     }
@@ -134,7 +148,8 @@ class PurchaseAssistService : AccessibilityService() {
         if (prefs.getBoolean("armed", false) && !prefs.getBoolean("clicked", false)) {
             updateStatusOverlay("FlashHunter فعال شد؛ شروع اسکن…")
             handler.removeCallbacks(scanRunnable)
-            handler.post(scanRunnable)
+            scanScheduled = false
+            scheduleScan(0L)
         }
     }
 
@@ -147,9 +162,10 @@ class PurchaseAssistService : AccessibilityService() {
                 return
             }
             if (prefs.getBoolean("armed", false) && !prefs.getBoolean("clicked", false)) {
-                updateStatusOverlay("FlashHunter آماده پایش است")
-                handler.removeCallbacks(scanRunnable)
-                handler.post(scanRunnable)
+                if (!scanScheduled && !screenshotBusy.get()) {
+                    updateStatusOverlay("FlashHunter آماده پایش است")
+                    scheduleScan(0L)
+                }
             }
         }
     }
@@ -163,6 +179,7 @@ class PurchaseAssistService : AccessibilityService() {
             .coerceIn(1f, (metrics.heightPixels - 1).toFloat())
         prefs.edit().putBoolean("clicked", true).putBoolean("armed", false).apply()
         handler.removeCallbacks(scanRunnable)
+        scanScheduled = false
         val path = Path().apply { moveTo(x, y) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 55))
@@ -340,6 +357,7 @@ class PurchaseAssistService : AccessibilityService() {
 
     override fun onInterrupt() {
         handler.removeCallbacks(scanRunnable)
+        scanScheduled = false
         removePicker()
         removeStatusOverlay()
     }
