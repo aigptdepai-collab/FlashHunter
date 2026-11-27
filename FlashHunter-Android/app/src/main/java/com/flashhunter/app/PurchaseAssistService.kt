@@ -128,6 +128,16 @@ class PurchaseAssistService : AccessibilityService() {
         }
     }
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        val prefs = getSharedPreferences("flashhunter", MODE_PRIVATE)
+        if (prefs.getBoolean("armed", false) && !prefs.getBoolean("clicked", false)) {
+            updateStatusOverlay("FlashHunter فعال شد؛ شروع اسکن…")
+            handler.removeCallbacks(scanRunnable)
+            handler.post(scanRunnable)
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         val prefs = getSharedPreferences("flashhunter", MODE_PRIVATE)
