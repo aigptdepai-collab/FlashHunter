@@ -148,8 +148,8 @@ class PurchaseAssistService : AccessibilityService() {
             setOnClickListener {
                 val params = pickerParams ?: return@setOnClickListener
                 val m = realDisplayMetrics()
-                val centerX = (params.x + dp(32)).coerceIn(1, m.widthPixels - 1)
-                val centerY = (params.y + dp(32)).coerceIn(1, m.heightPixels - 1)
+                val centerX = (params.x + dp(37)).coerceIn(1, m.widthPixels - 1)
+                val centerY = (params.y + dp(37)).coerceIn(1, m.heightPixels - 1)
                 val prefs = getSharedPreferences("flashhunter", MODE_PRIVATE)
                 prefs.edit()
                     .putFloat("tap_x_ratio", centerX.toFloat() / m.widthPixels)
@@ -222,6 +222,9 @@ class PurchaseAssistService : AccessibilityService() {
 
     private fun realDisplayMetrics(): DisplayMetrics {
         val metrics = DisplayMetrics()
+        if (windowManager == null) {
+            windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        }
         @Suppress("DEPRECATION")
         windowManager?.defaultDisplay?.getRealMetrics(metrics)
         if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0) {
