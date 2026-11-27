@@ -37,7 +37,7 @@ class PurchaseAssistService : AccessibilityService() {
     private val screenshotBusy = AtomicBoolean(false)
     private var lastScanAt = 0L
 
-    private val scanRunnable = object : Runnable {
+    private val scanRunnable: Runnable = object : Runnable {
         override fun run() {
             val prefs = getSharedPreferences("flashhunter", MODE_PRIVATE)
             if (!prefs.getBoolean("armed", false) || prefs.getBoolean("clicked", false)) return
