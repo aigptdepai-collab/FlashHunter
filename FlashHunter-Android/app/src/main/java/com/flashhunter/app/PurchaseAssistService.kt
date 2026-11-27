@@ -33,6 +33,7 @@ class PurchaseAssistService : AccessibilityService() {
     private var pickerView: LinearLayout? = null
     private var pickerParams: WindowManager.LayoutParams? = null
     private var windowManager: WindowManager? = null
+    private var statusView: TextView? = null
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val screenshotBusy = AtomicBoolean(false)
     private var lastScanAt = 0L
@@ -41,6 +42,9 @@ class PurchaseAssistService : AccessibilityService() {
         override fun run() {
             val prefs = getSharedPreferences("flashhunter", MODE_PRIVATE)
             if (!prefs.getBoolean("armed", false) || prefs.getBoolean("clicked", false)) return
+            val scans = prefs.getInt("scan_count", 0) + 1
+            prefs.edit().putInt("scan_count", scans).putLong("last_scan_at", System.currentTimeMillis()).putString("scan_state", "scanning").apply()
+            updateStatusOverlay("FlashHunter فعال | اسکن شماره " + scans)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
                 notifyStatus("تشخیص تصویری به اندروید ۱۱ یا بالاتر نیاز دارد.")
                 prefs.edit().putBoolean("armed", false).apply()
@@ -59,6 +63,8 @@ class PurchaseAssistService : AccessibilityService() {
                                 bitmap = wrapped?.copy(Bitmap.Config.ARGB_8888, false)
                                 try { hardware.close() } catch (_: Exception) {}
                                 if (bitmap == null) {
+                                    prefs.edit().putString("scan_state", "screenshot_error").putString("scan_message", "ساخت تصویر ناموفق بود").apply()
+                                    updateStatusOverlay("خطا در آماده‌سازی تصویر")
                                     screenshotBusy.set(false)
                                     handler.postDelayed(scanRunnable, 220)
                                     return
@@ -67,6 +73,9 @@ class PurchaseAssistService : AccessibilityService() {
                                 val image = InputImage.fromBitmap(capturedBitmap, 0)
                                 recognizer.process(image)
                                     .addOnSuccessListener { visionText ->
+                                        val foundTimerText = visionText.text.contains(":")
+                                        prefs.edit().putString("scan_state", if (foundTimerText) "timer_text_seen" else "timer_not_seen").apply()
+                                        updateStatusOverlay(if (foundTimerText) "اسکن فعال | متن زمان دیده شد" else "اسکن فعال | تایمر در تصویر پیدا نشد")
                                         val timerPointX = prefs.getFloat("timer_x_ratio", 0.5f) * capturedBitmap.width
                                         val timerPointY = prefs.getFloat("timer_y_ratio", 0.5f) * capturedBitmap.height
                                         val candidates = visionText.textBlocks.flatMap { block ->
@@ -103,6 +112,8 @@ class PurchaseAssistService : AccessibilityService() {
                             }
                         }
                         override fun onFailure(errorCode: Int) {
+                            prefs.edit().putString("scan_state", "screenshot_error").putString("scan_message", "خطای اسکرین‌شات: " + errorCode).apply()
+                            updateStatusOverlay("خطای اسکرین‌شات: " + errorCode)
                             screenshotBusy.set(false)
                             if (prefs.getBoolean("armed", false)) handler.postDelayed(scanRunnable, 350)
                         }
@@ -126,6 +137,7 @@ class PurchaseAssistService : AccessibilityService() {
                 return
             }
             if (prefs.getBoolean("armed", false) && !prefs.getBoolean("clicked", false)) {
+                updateStatusOverlay("FlashHunter آماده پایش است")
                 handler.removeCallbacks(scanRunnable)
                 handler.post(scanRunnable)
             }
@@ -261,6 +273,42 @@ class PurchaseAssistService : AccessibilityService() {
         }
     }
 
+
+    private fun updateStatusOverlay(message: String) {
+        handler.post {
+            val existing = statusView
+            if (existing != null) { existing.text = message; return@post }
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            windowManager = wm
+            val label = TextView(this).apply {
+                text = message
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                setPadding(dp(14), dp(9), dp(14), dp(9))
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(0xEE17212B.toInt())
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), 0xFF24C78A.toInt())
+                }
+            }
+            val params = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = dp(42) }
+            try { wm.addView(label, params); statusView = label }
+            catch (_: Exception) { }
+        }
+    }
+
+    private fun removeStatusOverlay() {
+        val view = statusView ?: return
+        try { windowManager?.removeView(view) } catch (_: Exception) {}
+        statusView = null
+    }
+
     private fun removePicker() {
         val view = pickerView ?: return
         try { windowManager?.removeView(view) } catch (_: Exception) {}
@@ -283,11 +331,13 @@ class PurchaseAssistService : AccessibilityService() {
     override fun onInterrupt() {
         handler.removeCallbacks(scanRunnable)
         removePicker()
+        removeStatusOverlay()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(scanRunnable)
         removePicker()
+        removeStatusOverlay()
         try { recognizer.close() } catch (_: Exception) {}
         super.onDestroy()
     }
