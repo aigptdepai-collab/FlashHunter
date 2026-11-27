@@ -53,7 +53,7 @@ class MainActivity : Activity() {
 
         panel.addView(text("⚡ FLASH HUNTER", 28f, Color.rgb(255, 105, 55), true))
         panel.addView(text("دستیار آماده‌سازی خرید تخفیفی", 15f, Color.LTGRAY))
-        panel.addView(text("این نسخه فقط دکمه قابل مشاهده را تشخیص می‌دهد و یک بار لمس می‌کند؛ خرید و پرداخت نهایی دستی است.", 14f, Color.LTGRAY))
+        panel.addView(text("این نسخه با نقطه‌ای که خودت روی دکمه خرید مشخص می‌کنی، فقط یک بار لمس انجام می‌دهد؛ خرید و پرداخت نهایی دستی است.", 14f, Color.LTGRAY))
 
         panel.addView(text("زمان تا فعال‌سازی (ثانیه)", 16f, Color.WHITE, true))
         secondsInput = EditText(this).apply {
@@ -78,6 +78,21 @@ class MainActivity : Activity() {
         button("۱. فعال‌سازی دسترسی‌پذیری") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
+        button("انتخاب محل لمس روی صفحه") {
+            prefs.edit()
+                .putBoolean("pick_requested", true)
+                .putBoolean("manual_point_set", false)
+                .putBoolean("armed", false)
+                .apply()
+            val launch = packageManager.getLaunchIntentForPackage("com.digikala")
+            if (launch != null) {
+                Toast.makeText(this, "نشانگر روی دیجی‌کالا ظاهر می‌شود؛ آن را روی مرکز دکمه خرید بگذار و «ثبت نقطه» را بزن.", Toast.LENGTH_LONG).show()
+                startActivity(launch)
+            } else {
+                prefs.edit().putBoolean("pick_requested", false).apply()
+                Toast.makeText(this, "اپلیکیشن دیجی‌کالا پیدا نشد.", Toast.LENGTH_LONG).show()
+            }
+        }
         button("۲. شروع آماده‌باش") { arm() }
         button("توقف / لغو عملیات") { disarm("عملیات توسط کاربر لغو شد") }
         button("باز کردن دیجی‌کالا") {
@@ -85,7 +100,7 @@ class MainActivity : Activity() {
             if (launch != null) startActivity(launch)
             else Toast.makeText(this, "اپلیکیشن دیجی‌کالا پیدا نشد؛ آن را نصب یا به‌روزرسانی کن.", Toast.LENGTH_LONG).show()
         }
-        panel.addView(text("راهنما: ابتدا سرویس را در تنظیمات Accessibility روشن کن. سپس زمان را وارد کن، آماده‌باش را بزن و به صفحه محصول در اپ رسمی دیجی‌کالا برو. برنامه فقط یک بار برای دکمه‌های خرید شناخته‌شده اقدام می‌کند.", 13f, Color.LTGRAY))
+        panel.addView(text("راهنما: سرویس Accessibility را روشن کن. «انتخاب محل لمس» را بزن، نشانگر را روی مرکز دکمه خرید قرار بده و «ثبت نقطه» را انتخاب کن. سپس در FlashHunter زمان را تنظیم و آماده‌باش را شروع کن.", 13f, Color.LTGRAY))
         panel.addView(text("محدودیت: اگر اپلیکیشن متن/دکمه را در دسترس‌پذیری منتشر نکند، این روش نمی‌تواند آن را تشخیص دهد. تأخیر شبکه و صف سرور نیز قابل حذف نیست.", 12f, Color.rgb(255, 190, 120)))
     }
 
