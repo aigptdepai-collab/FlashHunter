@@ -42,7 +42,7 @@ class PurchaseAssistService : AccessibilityService() {
             if (!prefs.getBoolean("armed", false) || prefs.getBoolean("clicked", false)) return
 
             val root = rootInActiveWindow
-            if (root?.packageName?.toString() == "com.digikala" &&
+            if (root != null && root.packageName?.toString() == "com.digikala" &&
                 System.currentTimeMillis() >= prefs.getLong("target", Long.MAX_VALUE)) {
                 performConfiguredTap(prefs, root)
                 return
