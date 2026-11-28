@@ -95,8 +95,8 @@ class PurchaseAssistService : AccessibilityService() {
                                         val candidates = visionText.textBlocks.flatMap { block ->
                                             block.lines.mapNotNull { line ->
                                                 val box = line.boundingBox ?: return@mapNotNull null
-                                                val raw = line.text.replace('٫', ':').replace('：', ':')
-                                                val match = Regex("(?<!\\d)(\\d{1,2}:\\d{2}(?::\\d{2})?)(?!\\d)").find(raw)
+                                                val raw = normalizeTimerDigits(line.text).replace('٫', ':').replace('：', ':')
+                                                val match = Regex("(?<![0-9])([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9])").find(raw)
                                                     ?: return@mapNotNull null
                                                 val parts = match.value.split(":").mapNotNull { it.toIntOrNull() }
                                                 if (parts.size !in 2..3) return@mapNotNull null
@@ -351,6 +351,14 @@ class PurchaseAssistService : AccessibilityService() {
         if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0) metrics.setTo(resources.displayMetrics)
         return metrics
     }
+
+    private fun normalizeTimerDigits(value: String): String = value.map { ch ->
+        when (ch) {
+            in '\u06F0'..'\u06F9' -> ('0'.code + (ch.code - '\u06F0'.code)).toChar()
+            in '\u0660'..'\u0669' -> ('0'.code + (ch.code - '\u0660'.code)).toChar()
+            else -> ch
+        }
+    }.joinToString("")
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
     private fun notifyStatus(message: String) = Toast.makeText(this, "FlashHunter: $message", Toast.LENGTH_LONG).show()
